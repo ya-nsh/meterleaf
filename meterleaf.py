@@ -8,6 +8,7 @@ import sys
 import time
 
 from activity import Sampler
+from gpu import gpu_snapshot, readings
 from metrics import cpu_temperature, snapshot
 
 
@@ -45,6 +46,9 @@ button.linkbutton:hover { background: #253a39; }
 label { font-variant-numeric: tabular-nums; }
 .page { padding: 20px 24px; }
 .panel { background: #191f28; border: 1px solid #2b3441; border-radius: 16px; padding: 16px 19px; }
+progressbar trough, progressbar progress { min-height: 5px; min-width: 0; margin: 0; border-radius: 4px; border: none; }
+progressbar trough { background: #333e4a; }
+progressbar progress { background: #74e6ba; }
 .heading { font-size: 15px; font-weight: 600; }
 .brand { font-size: 19px; font-weight: 700; margin-left: 5px; }
 .headline { font-size: 23px; font-weight: 700; }
@@ -73,11 +77,12 @@ COLORS = {'mint': (.41, .89, .71), 'blue': (.59, .73, 1), 'lilac': (.76, .67, 1)
 
 
 def desktop(path, tray=False):
+    from concurrent.futures import ThreadPoolExecutor
     import cairo
     import math
     import gi
     gi.require_version('Gtk', '4.0')
-    from gi.repository import Gtk, GLib, Gdk
+    from gi.repository import Gtk, GLib, Gdk, Pango
 
     from indicator import Indicator
     from views import Logs, Processes, clear, event_row, record
@@ -169,7 +174,7 @@ def desktop(path, tray=False):
     class Dashboard(Gtk.ApplicationWindow):
         def __init__(self, app):
             super().__init__(application=app, title='Meterleaf')
-            self.set_default_size(1010, 790)
+            self.set_default_size(1010, 850)
             provider = Gtk.CssProvider()
             provider.load_from_data(CSS)
             Gtk.StyleContext.add_provider_for_display(
@@ -250,6 +255,15 @@ def desktop(path, tray=False):
             cards.append(self.disk.box)
             cards.set_hexpand(False)
             top.append(cards)
+
+            self.gpus = []
+            self.gpu_widgets = []
+            self.gpu_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                                     css_classes=['panel'], visible=False)
+            body.append(self.gpu_panel)
+            self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix='gpu')
+            self.gpu_task = None
+            self.closing = False
 
             network = Gtk.Box(spacing=14, homogeneous=True)
             network.set_tooltip_text('Last 60 samples, independently scaled. Virtual adapters can count traffic twice.')
@@ -342,7 +356,48 @@ def desktop(path, tray=False):
                 self.stats.set_text(f'Avg  {average:.1f}%     Peak  {max(samples):.1f}%')
             self.chart.queue_draw()
 
+        def update_gpus(self, task):
+            if self.closing or self.pause.get_active() or task is not self.gpu_task:
+                return False
+            self.gpu_task = None
+            try:
+                self.gpus = task.result()
+            except OSError:
+                self.gpus = []
+            if len(self.gpu_widgets) != len(self.gpus):
+                clear(self.gpu_panel)
+                self.gpu_widgets.clear()
+                for _ in self.gpus:
+                    line = Gtk.Box(spacing=16)
+                    name = label('', 'strong')
+                    name.set_ellipsize(Pango.EllipsizeMode.END)
+                    name.set_size_request(230, -1)
+                    bar = Gtk.ProgressBar(hexpand=True, valign=Gtk.Align.CENTER)
+                    load = label('', 'heading mint')
+                    heat = label('', 'heading warning')
+                    for field in [load, heat]:
+                        field.set_width_chars(6)
+                        field.set_xalign(1)
+                    for widget in [name, bar, load, heat]:
+                        line.append(widget)
+                    self.gpu_panel.append(line)
+                    self.gpu_widgets.append((name, bar, load, heat))
+            self.gpu_panel.set_visible(bool(self.gpus))
+            for gpu, (name, bar, load, heat) in zip(self.gpus, self.gpu_widgets):
+                name.set_text(gpu['name'])
+                name.set_tooltip_text(gpu['name'])
+                usage, temp = readings(gpu)
+                load.set_text(usage)
+                heat.set_text(temp)
+                bar.set_fraction((gpu['usage_percent'] or 0) / 100)
+                bar.set_sensitive(gpu['usage_percent'] is not None)
+            if self.indicator:
+                self.indicator.update()
+            return False
+
         def shutdown(self, *_):
+            self.closing = True
+            self.worker.shutdown(wait=False, cancel_futures=True)
             if self.indicator:
                 self.indicator.close()
             GLib.source_remove(self.timer)
@@ -369,6 +424,9 @@ def desktop(path, tray=False):
         def tick(self):
             if self.pause.get_active():
                 return True
+            if self.gpu_task is None or self.gpu_task.done():
+                self.gpu_task = self.worker.submit(gpu_snapshot)
+                self.gpu_task.add_done_callback(lambda task: GLib.idle_add(self.update_gpus, task))
             try:
                 data = snapshot(path)
                 activity = self.sampler.sample()
@@ -494,7 +552,7 @@ def main():
             sampler.sample()
             time.sleep(.5)
             print(json.dumps({**snapshot(args.path), **sampler.sample(),
-                              'cpu_temp_c': cpu_temperature()}, indent=2))
+                              'cpu_temp_c': cpu_temperature(), 'gpus': gpu_snapshot()}, indent=2))
             return 0
         snapshot(args.path)
         return desktop(args.path, args.tray)

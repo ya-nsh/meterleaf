@@ -14,7 +14,7 @@ APPS_DIR=$HOME/.local/share/applications
 LAUNCHER=$BIN_DIR/$APP_NAME
 DESKTOP_FILE=$APPS_DIR/$APP_NAME.desktop
 
-DATA_FILES="meterleaf.py metrics.py activity.py views.py eventlog.py processes.py journal.py indicator.py meterleaf.svg"
+DATA_FILES="meterleaf.py metrics.py activity.py views.py eventlog.py processes.py journal.py gpu.py indicator.py meterleaf.svg"
 
 say() {
     printf '%s\n' "$*"
@@ -39,7 +39,7 @@ done
 
 # Python bytecode created by running the application is ours as well.
 if [ -d "$DATA_DIR/__pycache__" ]; then
-    for module in meterleaf metrics activity views eventlog processes journal indicator; do
+    for module in meterleaf metrics activity views eventlog processes journal gpu indicator; do
         rm -f -- "$DATA_DIR"/__pycache__/"$module".*.pyc
     done
     rmdir -- "$DATA_DIR/__pycache__" 2>/dev/null &&

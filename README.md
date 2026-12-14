@@ -7,6 +7,7 @@ A GTK 4 system monitor for Linux. Watch CPU, memory, storage and network activit
 ## Explore the monitor
 
 - **Overview** updates once a second. Switch the CPU chart between 60, 300 and 900 samples. The average and peak follow the selected range. Pause freezes the readings, so a range spans more wall time if you pause or sampling stalls.
+- **GPU** rows show utilization and temperature for each detected adapter. The status bar shows the primary GPU (boot adapter first) and the menu lists up to two GPUs. NVIDIA readings use `nvidia-smi` from the installed driver. Radeon readings use Linux sysfs. A dash indicates an unavailable reading. The JSON `gpus` array includes `name`, `usage_percent` and `temp_c` for each adapter.
 - **Processes** shows visible processes while the tab is open. Search by name or PID and sort by memory, CPU, name or PID. Memory is resident set size, which can include shared pages. CPU is relative to one logical core, so multithreaded processes can exceed 100%. A dash means the first interval is still being measured.
 - **Logs → Meterleaf** records a summary every ten complete samples, plus pauses, resumes, sampling failures, resource warnings and recoveries. Search by text, filter by severity and use **Export CSV** to save all matching entries across pages.
 - **Logs → System journal** starts a local `journalctl` reader for the current boot. It requests the latest 80 accessible warnings and errors and follows new ones. Availability depends on systemd and your existing permissions. The reader runs until you close Meterleaf. Journal entries are excluded from CSV exports.
@@ -39,7 +40,7 @@ To add Meterleaf to your application menu, run `./install.sh` as your regular us
 
 ## Status bar
 
-On Ubuntu with AppIndicators enabled, run `meterleaf --tray` to start with the window hidden. The leaf shows RAM usage and CPU temperature in Celsius. The dashboard and menu show the temperature to one decimal place. Meterleaf reads Linux CPU sensors, including AMD Tctl and Intel package readings. If no supported sensor is readable, the temperature disappears and the JSON field `cpu_temp_c` is null. Click it for CPU usage, available memory and storage, network speeds, and controls to show or hide the dashboard, pause sampling or quit. Middle-click toggles the dashboard directly.
+On Ubuntu with AppIndicators enabled, run `meterleaf --tray` to start with the window hidden. The leaf shows RAM usage, CPU temperature and the primary GPU’s load and temperature when available. The dashboard and menu show the temperature to one decimal place. Meterleaf reads Linux CPU sensors, including AMD Tctl and Intel package readings. If no supported sensor is readable, the temperature disappears and the JSON field `cpu_temp_c` is null. Click it for CPU usage, available memory and storage, network speeds, and controls to show or hide the dashboard, pause sampling or quit. Middle-click toggles the dashboard directly.
 
 Closing the dashboard keeps monitoring active when the indicator is registered. Choose **Quit Meterleaf** or press **Ctrl+Q** in the dashboard to exit. If no tray host registers within about 12 seconds, the dashboard opens instead. A custom `--path` other than `/` opens a separate window without a tray icon.
 

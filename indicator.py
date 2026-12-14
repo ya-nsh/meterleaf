@@ -1,6 +1,8 @@
 """StatusNotifierItem and a flat D-Bus menu for GTK 4 desktops."""
 from pathlib import Path
 
+from gpu import readings
+
 from gi.repository import Gio, GLib
 
 V = GLib.Variant
@@ -9,7 +11,7 @@ ITEM = 'org.kde.StatusNotifierItem'
 MENU = 'com.canonical.dbusmenu'
 ITEM_PATH = '/StatusNotifierItem'
 MENU_PATH = '/MeterleafMenu'
-LABEL_GUIDE = 'RAM 100%  ·  CPU 100°C'
+LABEL_GUIDE = 'RAM 100%  ·  CPU 100°C  ·  GPU 100% 100°C'
 
 XML = f"""<node>
 <interface name="{ITEM}">
@@ -65,7 +67,7 @@ class Indicator:
                    'Status': V('s', 'normal'), 'IconThemePath': V('as', [])}}
         self.actions = {1: self.toggle, 7: self.pause, 8: window.get_application().quit}
         self.items = {0: {'children-display': V('s', 'submenu')}}
-        for i in range(1, 9):
+        for i in (1, 2, 9, 10, 3, 4, 5, 6, 7, 8):
             self.items[i] = {'type': V('s', 'separator')} if i == 6 else {
                 'enabled': V('b', i in self.actions), 'visible': V('b', True)}
         self.items[8]['label'] = V('s', 'Quit Meterleaf')
@@ -125,6 +127,9 @@ class Indicator:
             cpu += f'    ·    {w.temp_c:.1f} °C'
             if not paused and not w.failed:
                 label += f'  ·  CPU {w.temp_c:.0f}°C'
+        if w.gpus and not paused and not w.failed:
+            usage, temp = readings(w.gpus[0])
+            label += f'  ·  GPU {usage} {temp}'
         item = self.properties[ITEM]
         if item['XAyatanaLabel'].unpack() != label:
             item['XAyatanaLabel'] = V('s', label)
@@ -141,6 +146,15 @@ class Indicator:
             5: '↓  ' + w.transfer['rx'][0].get_text() + '      ↑  ' + w.transfer['tx'][0].get_text(),
             7: 'Resume monitoring' if paused else 'Pause monitoring'}
         changes = []
+        for index, key in enumerate((9, 10)):
+            visible = V('b', index < len(w.gpus))
+            if self.items[key]['visible'] != visible:
+                self.items[key]['visible'] = visible
+                changes.append((key, {'visible': visible}))
+            if visible.unpack():
+                gpu = w.gpus[index]
+                usage, temp = readings(gpu)
+                labels[key] = f"{gpu['name']}    {usage}  ·  {temp}"
         for key, value in labels.items():
             prop = V('s', value)
             if self.items[key].get('label') != prop:

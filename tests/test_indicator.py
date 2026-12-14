@@ -16,6 +16,7 @@ class IndicatorTests(unittest.TestCase):
         w.pause.get_active.return_value = False
         w.failed = False
         w.temp_c = None
+        w.gpus = []
         w.transfer = {'rx': [Mock()], 'tx': [Mock()]}
         for widget in (w.cpu, w.ram.percent, w.ram.available, w.disk.available,
                        w.transfer['rx'][0], w.transfer['tx'][0]):
@@ -42,6 +43,17 @@ class IndicatorTests(unittest.TestCase):
         self.window.temp_c = None
         self.tray.update()
         self.assertNotIn('°C', item['XAyatanaLabel'].unpack())
+
+    def test_gpu_label_and_menu(self):
+        self.window.gpus = [dict(name='First', usage_percent=30, temp_c=44),
+                            dict(name='Second', usage_percent=0, temp_c=39)]
+        self.tray.update()
+        item = self.tray.properties['org.kde.StatusNotifierItem']
+        self.assertEqual(item['XAyatanaLabel'].unpack(), 'RAM 31%  ·  GPU 30% 44°C')
+        self.assertIn('Second', self.tray.items[10]['label'].unpack())
+        self.window.gpus = []
+        self.tray.update()
+        self.assertFalse(self.tray.items[9]['visible'].unpack())
 
     def test_menu(self):
         _, root = self.invoke('GetLayout', V('(iias)', (0, -1, []))).unpack()
