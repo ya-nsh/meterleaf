@@ -39,7 +39,7 @@ To add Meterleaf to your application menu, run `./install.sh` as your regular us
 
 ## Status bar
 
-On Ubuntu with AppIndicators enabled, run `meterleaf --tray` to start with the window hidden. The leaf shows the percentage of RAM used. Click it for CPU usage, available memory and storage, network speeds, and controls to show or hide the dashboard, pause sampling or quit. Middle-click toggles the dashboard directly.
+On Ubuntu with AppIndicators enabled, run `meterleaf --tray` to start with the window hidden. The leaf shows RAM usage and CPU temperature in Celsius. The dashboard and menu show the temperature to one decimal place. Meterleaf reads Linux CPU sensors, including AMD Tctl and Intel package readings. If no supported sensor is readable, the temperature disappears and the JSON field `cpu_temp_c` is null. Click it for CPU usage, available memory and storage, network speeds, and controls to show or hide the dashboard, pause sampling or quit. Middle-click toggles the dashboard directly.
 
 Closing the dashboard keeps monitoring active when the indicator is registered. Choose **Quit Meterleaf** or press **Ctrl+Q** in the dashboard to exit. If no tray host registers within about 12 seconds, the dashboard opens instead. A custom `--path` other than `/` opens a separate window without a tray icon.
 

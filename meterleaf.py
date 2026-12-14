@@ -8,7 +8,7 @@ import sys
 import time
 
 from activity import Sampler
-from metrics import snapshot
+from metrics import cpu_temperature, snapshot
 
 
 def size(value):
@@ -211,6 +211,9 @@ def desktop(path, tray=False):
             body.append(top)
             self.history = deque(maxlen=900)
             self.window_size = 60
+            self.temp_c = None
+            self.temperature = label('—', 'heading warning')
+            self.temperature.set_tooltip_text('CPU temperature reported by Linux')
             self.cpu = label('—', 'hero')
             self.stats = label()
             self.chart = Gtk.DrawingArea(content_height=108, hexpand=True, vexpand=True)
@@ -218,7 +221,9 @@ def desktop(path, tray=False):
             cpu_box = panel()
             cpu_box.set_hexpand(True)
             self.range = selector(['1m', '5m', '15m'], self.set_range, True)
-            cpu_box.append(row(title('CPU usage', 'utilities-system-monitor-symbolic', 'mint'), self.range))
+            cpu_title = title('CPU usage', 'utilities-system-monitor-symbolic', 'mint')
+            cpu_title.append(self.temperature)
+            cpu_box.append(row(cpu_title, self.range))
             cpu_box.append(row(self.cpu, self.stats))
             plot = Gtk.Box(spacing=10)
             scale = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -389,6 +394,9 @@ def desktop(path, tray=False):
             self.status.set_text('●  Live')
             self.status.remove_css_class('pending')
             self.status.set_tooltip_text(None)
+            self.temp_c = cpu_temperature()
+            self.temperature.set_text('' if self.temp_c is None else f'{self.temp_c:.1f} °C')
+            self.temperature.set_visible(self.temp_c is not None)
             self.ram.update(data, 'ram')
             self.disk.update(data, 'disk')
             self.boot.set_text('Uptime  ' + uptime(data['uptime_seconds']))
@@ -485,7 +493,8 @@ def main():
             sampler = Sampler()
             sampler.sample()
             time.sleep(.5)
-            print(json.dumps({**snapshot(args.path), **sampler.sample()}, indent=2))
+            print(json.dumps({**snapshot(args.path), **sampler.sample(),
+                              'cpu_temp_c': cpu_temperature()}, indent=2))
             return 0
         snapshot(args.path)
         return desktop(args.path, args.tray)

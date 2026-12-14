@@ -15,6 +15,7 @@ class IndicatorTests(unittest.TestCase):
         w.get_visible.return_value = False
         w.pause.get_active.return_value = False
         w.failed = False
+        w.temp_c = None
         w.transfer = {'rx': [Mock()], 'tx': [Mock()]}
         for widget in (w.cpu, w.ram.percent, w.ram.available, w.disk.available,
                        w.transfer['rx'][0], w.transfer['tx'][0]):
@@ -30,6 +31,17 @@ class IndicatorTests(unittest.TestCase):
 
     def click(self, key):
         self.invoke('Event', V('(isvu)', (key, 'clicked', V('i', 0), 0)))
+
+    def test_temperature(self):
+        item = self.tray.properties['org.kde.StatusNotifierItem']
+        self.assertEqual(item['XAyatanaLabel'].unpack(), 'RAM 31%')
+        self.window.temp_c = 46.75
+        self.tray.update()
+        self.assertEqual(item['XAyatanaLabel'].unpack(), 'RAM 31%  ·  CPU 47°C')
+        self.assertIn('46.8 °C', self.tray.items[2]['label'].unpack())
+        self.window.temp_c = None
+        self.tray.update()
+        self.assertNotIn('°C', item['XAyatanaLabel'].unpack())
 
     def test_menu(self):
         _, root = self.invoke('GetLayout', V('(iias)', (0, -1, []))).unpack()

@@ -8,8 +8,9 @@ memory, swap and uptime data, and ``statvfs(3)`` for filesystem usage.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
-__all__ = ["snapshot"]
+__all__ = ["snapshot", "cpu_temperature"]
 
 MEMINFO_PATH = "/proc/meminfo"
 UPTIME_PATH = "/proc/uptime"
@@ -119,3 +120,52 @@ def snapshot(path="/"):
         "uptime_seconds": _uptime_seconds(),
     }
     return {key: int(value) for key, value in values.items()}
+
+
+def cpu_temperature(root='/sys/class'):
+    """Return the hottest CPU package temperature in Celsius, or None.
+
+    Prefer package/control sensors to individual cores. Only use known
+    CPU drivers and thermal zones so a drive or GPU cannot stand in for a CPU.
+    """
+    def read(path):
+        try:
+            return path.read_text(encoding='ascii').strip()
+        except (OSError, UnicodeError):
+            return ''
+
+    def temperature(path):
+        try:
+            value = int(read(path)) / 1000
+        except (ValueError, OverflowError):
+            return None
+        return value if -50 <= value <= 150 else None
+
+    root = Path(root)
+    packages, cores = [], []
+    for device in (root / 'hwmon').glob('hwmon*'):
+        driver = read(device / 'name')
+        if driver not in {'k10temp', 'zenpower', 'coretemp'}:
+            continue
+        for path in device.glob('temp*_input'):
+            label = read(path.with_name(path.name.replace('_input', '_label')))
+            if label == 'Tctl' or label.startswith('Package id '):
+                target = packages
+            elif label == 'Tdie' or label.startswith(('Core ', 'Tccd')):
+                target = cores
+            elif not label and driver == 'k10temp' and path.name == 'temp1_input':
+                target = packages
+            else:
+                continue
+            value = temperature(path)
+            if value is not None:
+                target.append(value)
+    if packages:
+        return max(packages)
+    zones = []
+    for zone in (root / 'thermal').glob('thermal_zone*'):
+        if read(zone / 'type') in {'x86_pkg_temp', 'cpu-thermal', 'cpu_thermal'}:
+            value = temperature(zone / 'temp')
+            if value is not None:
+                zones.append(value)
+    return max(zones or cores, default=None)

@@ -9,6 +9,7 @@ ITEM = 'org.kde.StatusNotifierItem'
 MENU = 'com.canonical.dbusmenu'
 ITEM_PATH = '/StatusNotifierItem'
 MENU_PATH = '/MeterleafMenu'
+LABEL_GUIDE = 'RAM 100%  ·  CPU 100°C'
 
 XML = f"""<node>
 <interface name="{ITEM}">
@@ -59,7 +60,7 @@ class Indicator:
                    'Category': V('s', 'SystemServices'), 'Status': V('s', 'Active'),
                    'IconName': V('s', str(Path(__file__).resolve().with_name('meterleaf.svg'))),
                    'Menu': V('o', MENU_PATH), 'ItemIsMenu': V('b', False),
-                   'XAyatanaLabel': V('s', ''), 'XAyatanaLabelGuide': V('s', 'RAM 100%')},
+                   'XAyatanaLabel': V('s', ''), 'XAyatanaLabelGuide': V('s', LABEL_GUIDE)},
             MENU: {'Version': V('u', 4), 'TextDirection': V('s', 'ltr'),
                    'Status': V('s', 'normal'), 'IconThemePath': V('as', [])}}
         self.actions = {1: self.toggle, 7: self.pause, 8: window.get_application().quit}
@@ -119,6 +120,11 @@ class Indicator:
         w = self.window
         paused = w.pause.get_active()
         label = 'Paused' if paused else 'Retrying' if w.failed else 'RAM ' + w.ram.percent.get_text()
+        cpu = 'CPU    ' + w.cpu.get_text()
+        if w.temp_c is not None:
+            cpu += f'    ·    {w.temp_c:.1f} °C'
+            if not paused and not w.failed:
+                label += f'  ·  CPU {w.temp_c:.0f}°C'
         item = self.properties[ITEM]
         if item['XAyatanaLabel'].unpack() != label:
             item['XAyatanaLabel'] = V('s', label)
@@ -126,10 +132,10 @@ class Indicator:
                                  'PropertiesChanged', V('(sa{sv}as)', (
                                      ITEM, {'XAyatanaLabel': item['XAyatanaLabel']}, [])))
             self.bus.emit_signal(None, ITEM_PATH, ITEM, 'XAyatanaNewLabel',
-                                 V('(ss)', (label, 'RAM 100%')))
+                                 V('(ss)', (label, LABEL_GUIDE)))
         labels = {
             1: 'Hide dashboard' if w.get_visible() else 'Show dashboard',
-            2: 'CPU    ' + w.cpu.get_text(),
+            2: cpu,
             3: 'RAM    ' + w.ram.available.get_text(),
             4: 'Storage    ' + w.disk.available.get_text(),
             5: '↓  ' + w.transfer['rx'][0].get_text() + '      ↑  ' + w.transfer['tx'][0].get_text(),
