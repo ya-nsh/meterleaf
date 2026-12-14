@@ -1,6 +1,6 @@
 # Meterleaf
 
-A small GTK 4 system monitor for Linux. Check how much RAM and storage you have left, follow CPU usage over the last 60 samples, and see swap, uptime and network speeds. The window refreshes every second. Pause it to read a snapshot.
+A small GTK 4 system monitor for Linux. Check how much RAM and storage you have left, track current, average and peak CPU usage over the last 60 samples, and follow download and upload speeds on separate graphs. The window refreshes every second. Pause it to read a snapshot.
 
 ![Meterleaf dashboard with example readings](docs/dashboard.png)
 
@@ -31,7 +31,7 @@ The JSON command samples over half a second. Sizes are in bytes, rates in bytes 
 
 - **Memory** uses total minus available RAM, including the kernel's estimate of reclaimable memory in the available figure.
 - **Storage** defaults to the root filesystem. Reserved blocks can make used and available space add up to less than the total.
-- **Network** sums Linux interface counters except loopback. Interfaces can reset or disappear, and virtual adapters can count the same traffic twice. These totals cannot determine your remaining ISP data allowance.
+- **Network** sums Linux interface counters except loopback. Interfaces can reset or disappear, and virtual adapters can count the same traffic twice. Each graph scales to its own recent peak. These totals cannot determine your remaining ISP data allowance.
 
 ## Development
 
