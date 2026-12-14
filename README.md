@@ -1,10 +1,30 @@
 # Meterleaf
 
-A small GTK 4 system monitor for Linux. Check how much RAM and storage you have left, track current, average and peak CPU usage over the last 60 samples, and follow download and upload speeds on separate graphs. The window refreshes every second. Pause it to read a snapshot.
+A GTK 4 system monitor for Linux. Watch CPU, memory, storage and network activity, find a busy process, or trace a resource spike in the session log.
 
-![Meterleaf dashboard with example readings](docs/dashboard.png)
+![Meterleaf overview with example readings](docs/dashboard.png)
 
-The screenshot uses sample data. The app reads local kernel counters and keeps the graph in memory. It sends no telemetry and runs no background service.
+## Explore the monitor
+
+- **Overview** updates once a second. Switch the CPU chart between 60, 300 and 900 samples. The average and peak follow the selected range. Pause freezes the readings, so a range spans more wall time if you pause or sampling stalls.
+- **Processes** shows visible processes while the tab is open. Search by name or PID and sort by memory, CPU, name or PID. Memory is resident set size, which can include shared pages. CPU is relative to one logical core, so multithreaded processes can exceed 100%. A dash means the first interval is still being measured.
+- **Logs → Meterleaf** records a summary every ten complete samples, plus pauses, resumes, sampling failures, resource warnings and recoveries. Search by text, filter by severity and use **Export CSV** to save all matching entries across pages.
+- **Logs → System journal** starts a local `journalctl` reader for the current boot. It requests the latest 80 accessible warnings and errors and follows new ones. Availability depends on systemd and your existing permissions. The reader runs until you close Meterleaf. Journal entries are excluded from CSV exports.
+
+[Preview the process monitor](docs/processes.png)
+
+![Searchable activity log with example readings](docs/logs.png)
+
+### Resource alerts
+
+| Resource | Warn at or above | Clear at or below |
+| --- | ---: | ---: |
+| CPU | 85% | 75% |
+| Memory | 85% | 75% |
+| Storage | 90% | 80% |
+| Swap | 80% | 70% |
+
+Each resource produces one warning until usage falls to the recovery threshold. Meterleaf keeps up to 1,000 entries per log in memory and discards them on exit. Only an explicit CSV export saves session events. Review exports before sharing as sampling errors may include local paths. The app sends no telemetry. All screenshots use sample data.
 
 ## Run on Ubuntu or Debian
 

@@ -16,7 +16,7 @@ APPS_DIR=$HOME/.local/share/applications
 LAUNCHER=$BIN_DIR/$APP_NAME
 DESKTOP_FILE=$APPS_DIR/$APP_NAME.desktop
 
-SOURCES="meterleaf.py metrics.py activity.py meterleaf.svg"
+SOURCES="meterleaf.py metrics.py activity.py views.py eventlog.py processes.py journal.py meterleaf.svg"
 
 say() {
     printf '%s\n' "$*"

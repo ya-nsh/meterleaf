@@ -25,25 +25,48 @@ def uptime(seconds):
 
 
 CSS = b"""
-window, headerbar { background: #101419; color: #f3f6fa; font-family: Inter, "Ubuntu Sans", sans-serif; }
-headerbar { border: none; box-shadow: none; padding: 5px 14px; }
-headerbar button { color: #d6dee6; background: transparent; border: none; box-shadow: none; }
-headerbar button:hover, headerbar button:checked { background: #303a44; }
+window, headerbar { background: #0f1319; color: #f2f5fc; font-family: Inter, "Ubuntu Sans", sans-serif; font-size: 14px; }
+headerbar { border-bottom: 1px solid #29313b; box-shadow: none; padding: 7px 15px; }
+button, entry, dropdown button { color: #e0e6ee; background: #242d39; border: none; box-shadow: none; border-radius: 8px; padding: 6px 12px; }
+headerbar button { background: transparent; }
+button:hover, button:checked, dropdown button:hover { background: #303c49; }
+popover contents, popover listview, popover row { background: #202834; color: #e3ebf4; }
+popover row:hover, popover row:selected { background: #354455; }
+button:disabled { opacity: .46; }
+button.primary { background: #79e6bc; color: #102b25; font-weight: 600; }
+button.primary:hover { background: #9af7d5; }
+button.linkbutton { color: #7ce6be; background: transparent; padding: 0 4px; font-size: 13px; }
+button.linkbutton:hover { background: #253a39; }
+.switch { background: #171e27; border: 1px solid #29333e; padding: 3px; border-radius: 11px; }
+.switch button { background: transparent; color: #aab6c6; font-weight: 600; padding: 4px 15px; }
+.switch button:hover { color: white; }
+.switch button:checked { color: #96f2cd; background: #24403c; }
+.range button { padding: 1px 8px; font-size: 12px; min-height: 22px; min-width: 24px; }
 label { font-variant-numeric: tabular-nums; }
-.panel { background: #1b2129; border: 1px solid #2b333d; border-radius: 18px; padding: 19px 21px; }
-.heading { font-size: 16px; font-weight: 600; }
-.brand { font-size: 18px; font-weight: 700; margin-left: 5px; }
-.value { font-size: 28px; font-weight: 700; }
-.rate { font-size: 21px; font-weight: 600; }
-.sub { color: #aebac8; font-size: 13px; }
-.axis { color: #9aa9bb; font-size: 11px; }
-.mint { color: #69e2b4; }
-.blue { color: #96baff; }
-.lilac { color: #c3abff; }
-.live { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 12px;
-        background: #17342e; color: #78e8bd; }
+.page { padding: 20px 24px; }
+.panel { background: #191f28; border: 1px solid #2b3441; border-radius: 16px; padding: 16px 19px; }
+.heading { font-size: 15px; font-weight: 600; }
+.brand { font-size: 19px; font-weight: 700; margin-left: 5px; }
+.headline { font-size: 23px; font-weight: 700; }
+.value { font-size: 25px; font-weight: 700; }
+.hero { font-size: 36px; font-weight: 700; }
+.rate { font-size: 22px; font-weight: 600; }
+.sub { color: #b0bece; font-size: 13px; }
+.strong { font-size: 13px; font-weight: 600; }
+.mono { font-family: monospace; color: #aebcd1; font-size: 13px; }
+.axis { color: #94a6bc; font-size: 12px; }
+.mint, .info { color: #74e6ba; }
+.blue { color: #92bdff; }
+.lilac { color: #bea8ff; }
+.warning { color: #ffca71; }
+.error { color: #ff9095; }
+.live { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 12px; background: #17342e; color: #78e8bd; }
 .pending { background: #423420; color: #ffcf82; }
 separator { background: #323c46; min-width: 1px; min-height: 1px; }
+.entryline { padding: 9px 0; border-top: 1px solid #2a3340; font-size: 13px; }
+.entryline:hover { background: #222b37; }
+.empty { padding: 24px; color: #b0bece; }
+.columnhead { padding-top: 10px; }
 """
 
 COLORS = {'mint': (.41, .89, .71), 'blue': (.59, .73, 1), 'lilac': (.76, .67, 1)}
@@ -55,6 +78,24 @@ def desktop(path):
     import gi
     gi.require_version('Gtk', '4.0')
     from gi.repository import Gtk, GLib, Gdk
+
+    from views import Logs, Processes, clear, event_row, record
+    from eventlog import EventLog
+
+    def selector(names, callback, small=False):
+        group = Gtk.Box(css_classes=['switch', 'range'] if small else ['switch'],
+                        valign=Gtk.Align.CENTER)
+        first = None
+        for index, name in enumerate(names):
+            button = Gtk.ToggleButton(label=name)
+            if first:
+                button.set_group(first)
+            else:
+                first = button
+                first.set_active(True)
+            button.connect('toggled', lambda btn, i=index: callback(i) if btn.get_active() else None)
+            group.append(button)
+        return group
 
     def label(text='', style='sub'):
         return Gtk.Label(label=text, xalign=0, css_classes=style.split())
@@ -94,10 +135,12 @@ def desktop(path):
             summary.append(title(name, icon, accent))
             summary.append(self.used)
             summary.append(self.detail)
-            self.box.append(row(summary, gauge))
-            self.available = label('', 'heading ' + accent)
-            self.box.append(Gtk.Separator())
-            self.box.append(row(label('Available'), self.available))
+            self.available = label('', 'strong ' + accent)
+            summary.append(self.available)
+            content = row(summary, gauge)
+            content.set_valign(Gtk.Align.CENTER)
+            content.set_vexpand(True)
+            self.box.append(content)
 
         def draw(self, area, ctx, width, height):
             radius = min(width, height) / 2 - 5
@@ -119,19 +162,20 @@ def desktop(path):
             self.percent.set_text(f'{self.fraction:.0%}' if total else '—')
             self.used.set_text(size(used))
             self.detail.set_text(f'used of {size(total)}')
-            self.available.set_text(size(data[key + '_available']))
+            self.available.set_text(size(data[key + '_available']) + ' available')
             self.ring.queue_draw()
 
     class Dashboard(Gtk.ApplicationWindow):
         def __init__(self, app):
             super().__init__(application=app, title='Meterleaf')
-            self.set_default_size(700, -1)
+            self.set_default_size(1010, 790)
             provider = Gtk.CssProvider()
             provider.load_from_data(CSS)
             Gtk.StyleContext.add_provider_for_display(
                 Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
             header = Gtk.HeaderBar()
-            header.set_title_widget(Gtk.Box())
+            self.nav = selector(['Overview', 'Processes', 'Logs'], self.navigate)
+            header.set_title_widget(self.nav)
             icon = Gtk.Image.new_from_file(str(Path(__file__).with_name('meterleaf.svg')))
             icon.set_pixel_size(28)
             header.pack_start(icon)
@@ -144,30 +188,41 @@ def desktop(path):
             header.pack_end(self.pause)
             header.pack_end(self.status)
             self.set_titlebar(header)
-            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14,
-                           margin_start=20, margin_end=20, margin_bottom=18, margin_top=8)
-            self.set_child(body)
-            theme = Gtk.IconTheme.get_for_display(self.get_display())
-            memory_icon = 'memory-symbolic' if theme.has_icon('memory-symbolic') else 'media-flash-symbolic'
-            self.ram = Capacity('Memory', memory_icon, 'mint')
-            self.disk = Capacity('Storage', 'drive-harddisk-symbolic', 'blue')
-            self.disk.box.set_tooltip_text(f'Filesystem containing {path}. Available space excludes reserved blocks.')
-            cards = Gtk.Box(homogeneous=True, spacing=14)
-            cards.append(self.ram.box)
-            cards.append(self.disk.box)
-            body.append(cards)
-
-            self.history = deque(maxlen=60)
-            self.cpu = label('', 'value lilac')
+            self.log = EventLog()
+            self.log.add('Info', 'Monitor', 'Session started · sampling every second')
+            self.failed = False
+            self.latest = None
+            self.stack = Gtk.Stack(hhomogeneous=False, vhomogeneous=False)
+            self.set_child(self.stack)
+            self.logs = Logs(self.log)
+            self.processes = Processes(size)
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=['page'])
+            self.stack.add_named(Gtk.ScrolledWindow(child=body, min_content_width=720), 'Overview')
+            self.stack.add_named(self.processes, 'Processes')
+            self.stack.add_named(self.logs, 'Logs')
+            self.boot = label()
+            self.swap = label()
+            details = Gtk.Box(spacing=18)
+            details.append(self.swap)
+            details.append(self.boot)
+            body.append(row(label('System overview', 'headline'), details))
+            top = Gtk.Box(spacing=14)
+            body.append(top)
+            self.history = deque(maxlen=900)
+            self.window_size = 60
+            self.cpu = label('—', 'hero')
             self.stats = label()
             self.chart = Gtk.DrawingArea(content_height=108, hexpand=True, vexpand=True)
-            self.chart.set_draw_func(self.draw, self.history, 'lilac', True)
+            self.chart.set_draw_func(self.draw, self.history, 'mint', True)
             cpu_box = panel()
-            cpu_box.append(row(title('CPU usage', 'utilities-system-monitor-symbolic', 'lilac'), self.cpu))
+            cpu_box.set_hexpand(True)
+            self.range = selector(['1m', '5m', '15m'], self.set_range, True)
+            cpu_box.append(row(title('CPU usage', 'utilities-system-monitor-symbolic', 'mint'), self.range))
+            cpu_box.append(row(self.cpu, self.stats))
             plot = Gtk.Box(spacing=10)
             scale = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            for text, align in [('100%', 0), ('50%', .5), ('0%', 1)]:
-                mark = label(text, 'axis')
+            for value, align in [('100%', 0), ('50%', .5), ('0%', 1)]:
+                mark = label(value, 'axis')
                 mark.set_xalign(1)
                 mark.set_yalign(align)
                 mark.set_vexpand(True)
@@ -175,58 +230,113 @@ def desktop(path):
             plot.append(scale)
             plot.append(self.chart)
             cpu_box.append(plot)
-            cpu_box.append(row(label('Last 60 samples'), self.stats))
-            body.append(cpu_box)
+            self.span = label('', 'axis')
+            cpu_box.append(row(self.span, label('Latest', 'axis')))
+            top.append(cpu_box)
+            cards = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, homogeneous=True, spacing=14)
+            cards.set_size_request(328, -1)
+            theme = Gtk.IconTheme.get_for_display(self.get_display())
+            icon_name = 'memory-symbolic' if theme.has_icon('memory-symbolic') else 'media-flash-symbolic'
+            self.ram = Capacity('Memory', icon_name, 'blue')
+            self.disk = Capacity('Storage', 'drive-harddisk-symbolic', 'lilac')
+            self.disk.box.set_tooltip_text(f'Filesystem containing {path}. Available space excludes reserved blocks.')
+            cards.append(self.ram.box)
+            cards.append(self.disk.box)
+            cards.set_hexpand(False)
+            top.append(cards)
 
-            network = panel()
-            network.set_tooltip_text('All interfaces except loopback. Graphs scale independently. Virtual adapters can count traffic twice.')
-            columns = Gtk.Box(spacing=20)
+            network = Gtk.Box(spacing=14, homogeneous=True)
+            network.set_tooltip_text('Last 60 samples, independently scaled. Virtual adapters can count traffic twice.')
             self.transfer = {}
-            labels = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
-            for key, name, color in [('rx', 'Download', 'mint'), ('tx', 'Upload', 'blue')]:
-                if key == 'tx':
-                    columns.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+            for key, name, color in [('rx', 'Download', 'blue'), ('tx', 'Upload', 'lilac')]:
                 direction = 'down' if key == 'rx' else 'up'
                 info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
                 info.append(title(name, f'go-{direction}-symbolic', color))
-                rate, total = label('', 'rate'), label()
+                rate, total = label('—', 'rate'), label()
                 info.append(rate)
                 info.append(total)
                 samples = deque(maxlen=60)
-                graph = Gtk.DrawingArea(content_width=85, content_height=44,
-                                        valign=Gtk.Align.CENTER)
+                graph = Gtk.DrawingArea(content_width=90, content_height=60,
+                                        valign=Gtk.Align.CENTER, hexpand=True)
                 graph.set_draw_func(self.draw, samples, color, False)
                 self.transfer[key] = rate, total, samples, graph
-                labels.add_widget(info)
-                column = Gtk.Box(spacing=12)
+                column = Gtk.Box(spacing=20, css_classes=['panel'])
+                info.set_size_request(160, -1)
                 column.append(info)
-                graph.set_hexpand(True)
                 column.append(graph)
-                column.set_hexpand(True)
-                columns.append(column)
-            network.append(columns)
+                network.append(column)
             body.append(network)
-            self.swap = label()
-            self.boot = label()
-            body.append(row(self.swap, self.boot))
+            recent = panel()
+            more = Gtk.Button(label='View all logs  →', css_classes=['linkbutton'])
+            more.connect('clicked', self.show_recent)
+            recent.append(row(title('Recent activity', 'view-list-symbolic', 'mint'), more))
+            self.preview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            recent.append(self.preview)
+            body.append(recent)
             self.sampler = Sampler()
             self.tick()
             self.timer = GLib.timeout_add(1000, self.tick)
             self.connect('close-request', self.close_timer)
 
+        def show_recent(self, *_):
+            self.logs.source.set_selected(0)
+            self.logs.choice.set_selected(0)
+            self.logs.search.set_text('')
+            self.logs.reset()
+            self.nav.get_last_child().set_active(True)
+
+        def navigate(self, index):
+            self.stack.set_visible_child_name(['Overview', 'Processes', 'Logs'][index])
+            if index == 1 and not self.pause.get_active():
+                self.processes.reset_sampler()
+                self.read_processes()
+            self.events()
+
+        def read_processes(self):
+            try:
+                self.processes.poll()
+            except OSError as exc:
+                self.log.add('Error', 'Processes', exc.strerror or 'Cannot read process list')
+
+        def events(self):
+            if self.latest is not self.log.entries[0]:
+                self.latest = self.log.entries[0]
+                clear(self.preview)
+                for entry in list(self.log.entries)[:3]:
+                    self.preview.append(event_row(record(entry, compact=True), True))
+            if self.stack.get_visible_child_name() == 'Logs':
+                self.logs.poll()
+
+        def set_range(self, index):
+            self.window_size = [60, 300, 900][index]
+            self.update_chart()
+
+        def update_chart(self):
+            samples = list(self.history)[-self.window_size:]
+            self.span.set_text(f'{len(samples)} of {self.window_size} samples')
+            if samples:
+                average = sum(samples) / len(samples)
+                self.stats.set_text(f'Avg  {average:.1f}%     Peak  {max(samples):.1f}%')
+            self.chart.queue_draw()
+
         def close_timer(self, *_):
             GLib.source_remove(self.timer)
+            if self.logs.journal:
+                self.logs.journal.stop()
             return False
 
         def toggle(self, button):
             paused = button.get_active()
             button.set_icon_name('media-playback-start-symbolic' if paused else 'media-playback-pause-symbolic')
             button.set_tooltip_text('Resume updates' if paused else 'Pause updates')
+            self.log.add('Info', 'Monitor', 'Sampling paused' if paused else 'Sampling resumed')
+            self.events()
             if paused:
                 self.status.set_text('Paused')
                 self.status.add_css_class('pending')
             else:
                 self.sampler = Sampler()
+                self.processes.reset_sampler()
                 self.tick()
 
         def tick(self):
@@ -236,10 +346,22 @@ def desktop(path):
                 data = snapshot(path)
                 activity = self.sampler.sample()
             except (OSError, RuntimeError, ValueError) as exc:
+                if not self.failed:
+                    self.log.add('Error', 'Monitor', f'Sampling failed · {exc}')
+                    self.failed = True
+                self.events()
                 self.status.set_text('Retrying…')
                 self.status.add_css_class('pending')
                 self.status.set_tooltip_text(str(exc))
                 return True
+            if self.failed:
+                self.log.add('Info', 'Monitor', 'Sampling recovered')
+                self.failed = False
+            if self.stack.get_visible_child_name() == 'Processes':
+                self.read_processes()
+            if activity['cpu_percent'] is not None:
+                self.log.observe({**data, **activity})
+            self.events()
             self.status.set_text('●  Live')
             self.status.remove_css_class('pending')
             self.status.set_tooltip_text(None)
@@ -252,9 +374,7 @@ def desktop(path):
             self.cpu.set_text('—' if cpu is None else f'{cpu:.1f}%')
             if cpu is not None:
                 self.history.append(cpu)
-                self.chart.queue_draw()
-                average = sum(self.history) / len(self.history)
-                self.stats.set_text(f'Average  {average:.1f}%     Peak  {max(self.history):.1f}%')
+            self.update_chart()
             for key, (rate, total, samples, graph) in self.transfer.items():
                 current = activity[key + '_rate']
                 rate.set_text('—' if current is None else size(current) + '/s')
@@ -264,8 +384,9 @@ def desktop(path):
                     graph.queue_draw()
             return True
 
-        @staticmethod
-        def draw(area, ctx, width, height, samples, accent, fixed):
+        def draw(self, area, ctx, width, height, samples, accent, fixed):
+            count = self.window_size if fixed else samples.maxlen
+            samples = list(samples)[-count:]
             top, bottom = 6, height - 6
             if fixed:
                 ctx.set_line_width(1)
@@ -275,10 +396,16 @@ def desktop(path):
                     ctx.move_to(0, y)
                     ctx.line_to(width, y)
                 ctx.stroke()
+                ctx.set_dash([2, 5])
+                for i in range(1, 6):
+                    ctx.move_to(width*i/6, top)
+                    ctx.line_to(width*i/6, bottom)
+                ctx.stroke()
+                ctx.set_dash([])
             if not samples:
                 return
             limit = 100 if fixed else max(1, max(samples))
-            step = (width - 10) / (samples.maxlen - 1)
+            step = (width - 10) / (count - 1)
             start = width - 5 - step * (len(samples) - 1)
             color = COLORS[accent]
             for i, value in enumerate(samples):
