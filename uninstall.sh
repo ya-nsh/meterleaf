@@ -14,7 +14,7 @@ APPS_DIR=$HOME/.local/share/applications
 LAUNCHER=$BIN_DIR/$APP_NAME
 DESKTOP_FILE=$APPS_DIR/$APP_NAME.desktop
 
-DATA_FILES="meterleaf.py metrics.py activity.py views.py eventlog.py processes.py journal.py meterleaf.svg"
+DATA_FILES="meterleaf.py metrics.py activity.py views.py eventlog.py processes.py journal.py indicator.py meterleaf.svg"
 
 say() {
     printf '%s\n' "$*"
@@ -31,6 +31,7 @@ remove_file() {
 
 remove_file "$LAUNCHER"
 remove_file "$DESKTOP_FILE"
+remove_file "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/meterleaf.desktop"
 
 for file in $DATA_FILES; do
     remove_file "$DATA_DIR/$file"
@@ -38,7 +39,7 @@ done
 
 # Python bytecode created by running the application is ours as well.
 if [ -d "$DATA_DIR/__pycache__" ]; then
-    for module in meterleaf metrics activity views eventlog processes journal; do
+    for module in meterleaf metrics activity views eventlog processes journal indicator; do
         rm -f -- "$DATA_DIR"/__pycache__/"$module".*.pyc
     done
     rmdir -- "$DATA_DIR/__pycache__" 2>/dev/null &&

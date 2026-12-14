@@ -37,6 +37,14 @@ sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0
 
 To add Meterleaf to your application menu, run `./install.sh` as your regular user. Run it again after pulling updates. The launcher is at `~/.local/bin/meterleaf`. Remove the installed copy with `./uninstall.sh`.
 
+## Status bar
+
+On Ubuntu with AppIndicators enabled, run `meterleaf --tray` to start with the window hidden. The leaf shows the percentage of RAM used. Click it for CPU usage, available memory and storage, network speeds, and controls to show or hide the dashboard, pause sampling or quit. Middle-click toggles the dashboard directly.
+
+Closing the dashboard keeps monitoring active when the indicator is registered. Choose **Quit Meterleaf** or press **Ctrl+Q** in the dashboard to exit. If no tray host registers within about 12 seconds, the dashboard opens instead. A custom `--path` other than `/` opens a separate window without a tray icon.
+
+Use `./install.sh --autostart` to start in the status bar at login. To disable automatic startup, remove the Meterleaf entry in Startup Applications. Uninstalling also removes that entry.
+
 ## Other filesystems and scripts
 
 ```sh
@@ -55,6 +63,6 @@ The JSON command samples over half a second. Sizes are in bytes, rates in bytes 
 
 ## Development
 
-Run `python3 -m unittest discover -s tests -v` on Linux. The tests and the JSON command use only the standard library. The desktop UI also requires GTK 4, PyGObject and Cairo.
+Run `python3 -m unittest discover -s tests -v` on Linux. The JSON command uses only the standard library. Indicator tests skip when PyGObject is unavailable. The desktop UI also requires GTK 4, PyGObject and Cairo.
 
 Released under the [MIT license](LICENSE).

@@ -72,13 +72,14 @@ separator { background: #323c46; min-width: 1px; min-height: 1px; }
 COLORS = {'mint': (.41, .89, .71), 'blue': (.59, .73, 1), 'lilac': (.76, .67, 1)}
 
 
-def desktop(path):
+def desktop(path, tray=False):
     import cairo
     import math
     import gi
     gi.require_version('Gtk', '4.0')
     from gi.repository import Gtk, GLib, Gdk
 
+    from indicator import Indicator
     from views import Logs, Processes, clear, event_row, record
     from eventlog import EventLog
 
@@ -273,10 +274,27 @@ def desktop(path):
             self.preview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             recent.append(self.preview)
             body.append(recent)
+            self.indicator = None
             self.sampler = Sampler()
             self.tick()
             self.timer = GLib.timeout_add(1000, self.tick)
-            self.connect('close-request', self.close_timer)
+            self.connect('close-request', self.close_requested)
+            app.connect('shutdown', self.shutdown)
+            if path == '/' and app.get_dbus_connection():
+                self.indicator = Indicator(app.get_dbus_connection(), self)
+                if tray:
+                    GLib.timeout_add_seconds(12, self.check_host)
+
+        def check_host(self):
+            if not self.indicator.ready:
+                self.present()
+            return False
+
+        def close_requested(self, *_):
+            if self.indicator and self.indicator.ready:
+                self.hide()
+                return True
+            return False
 
         def show_recent(self, *_):
             self.logs.source.set_selected(0)
@@ -319,7 +337,9 @@ def desktop(path):
                 self.stats.set_text(f'Avg  {average:.1f}%     Peak  {max(samples):.1f}%')
             self.chart.queue_draw()
 
-        def close_timer(self, *_):
+        def shutdown(self, *_):
+            if self.indicator:
+                self.indicator.close()
             GLib.source_remove(self.timer)
             if self.logs.journal:
                 self.logs.journal.stop()
@@ -334,6 +354,8 @@ def desktop(path):
             if paused:
                 self.status.set_text('Paused')
                 self.status.add_css_class('pending')
+                if self.indicator:
+                    self.indicator.update()
             else:
                 self.sampler = Sampler()
                 self.processes.reset_sampler()
@@ -353,11 +375,13 @@ def desktop(path):
                 self.status.set_text('Retrying…')
                 self.status.add_css_class('pending')
                 self.status.set_tooltip_text(str(exc))
+                if self.indicator:
+                    self.indicator.update()
                 return True
             if self.failed:
                 self.log.add('Info', 'Monitor', 'Sampling recovered')
                 self.failed = False
-            if self.stack.get_visible_child_name() == 'Processes':
+            if self.get_visible() and self.stack.get_visible_child_name() == 'Processes':
                 self.read_processes()
             if activity['cpu_percent'] is not None:
                 self.log.observe({**data, **activity})
@@ -382,6 +406,8 @@ def desktop(path):
                 if current is not None:
                     samples.append(current)
                     graph.queue_draw()
+            if self.indicator:
+                self.indicator.update()
             return True
 
         def draw(self, area, ctx, width, height, samples, accent, fixed):
@@ -430,10 +456,20 @@ def desktop(path):
             ctx.fill()
 
     def activate(app):
-        window = app.get_active_window() or Dashboard(app)
-        window.present()
+        window = app.get_active_window()
+        if window:
+            window.present()
+            return
+        window = Dashboard(app)
+        if not tray or not window.indicator:
+            window.present()
 
-    app = Gtk.Application()
+    app = Gtk.Application(application_id='io.github.ya_nsh.Meterleaf' if path == '/' else None)
+    app.set_accels_for_action('app.quit', ['<Control>q'])
+    from gi.repository import Gio
+    quit_action = Gio.SimpleAction.new('quit', None)
+    quit_action.connect('activate', lambda *_: app.quit())
+    app.add_action(quit_action)
     app.connect('activate', activate)
     return app.run([])
 
@@ -441,6 +477,7 @@ def desktop(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--path', default='/', help='measure the filesystem containing PATH')
+    parser.add_argument('--tray', action='store_true', help='start in the status bar on supported desktops')
     parser.add_argument('--json', action='store_true', help='print one sample without GTK')
     args = parser.parse_args()
     try:
@@ -451,7 +488,7 @@ def main():
             print(json.dumps({**snapshot(args.path), **sampler.sample()}, indent=2))
             return 0
         snapshot(args.path)
-        return desktop(args.path)
+        return desktop(args.path, args.tray)
     except (OSError, RuntimeError, ValueError, ImportError) as exc:
         parser.exit(1, f'meterleaf: {exc}\n')
 
